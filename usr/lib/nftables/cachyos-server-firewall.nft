@@ -1,0 +1,116 @@
+#!/usr/bin/nft -f
+# CachyOS Server Settings - Base Firewall Configuration
+# nftables ruleset for server security
+#
+# Usage:
+#   1. Copy to /etc/nftables.conf or include from it
+#   2. Customize ports/rules as needed
+#   3. Enable: systemctl enable --now nftables
+#
+# Test before applying: nft -c -f /path/to/this/file
+
+# Flush existing rules
+flush ruleset
+
+table inet filter {
+    # Rate limit sets
+    set ssh_meter {
+        type ipv4_addr
+        flags dynamic
+        timeout 1m
+    }
+
+    set ssh_meter6 {
+        type ipv6_addr
+        flags dynamic
+        timeout 1m
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # Allow established/related connections
+        ct state established,related accept
+
+        # Drop invalid packets
+        ct state invalid drop
+
+        # Allow loopback
+        iif "lo" accept
+
+        # ICMP: allow ping with rate limiting
+        ip protocol icmp icmp type echo-request limit rate 10/second accept
+        ip6 nexthdr icmpv6 icmpv6 type echo-request limit rate 10/second accept
+
+        # ICMPv6: required for IPv6 to function
+        ip6 nexthdr icmpv6 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert } accept
+
+        # SSH: rate limited (max 10 new connections per minute per IP)
+        tcp dport 22 ct state new add @ssh_meter { ip saddr limit rate 10/minute } accept
+        tcp dport 22 ct state new ip6 saddr != ::1 add @ssh_meter6 { ip6 saddr limit rate 10/minute } accept
+
+        # HTTP/HTTPS: uncomment to enable
+        # tcp dport { 80, 443 } accept
+
+        # Alternative SSH port: uncomment and customize
+        # tcp dport 2222 ct state new limit rate 10/minute accept
+
+        # Database ports (restrict to specific IPs): uncomment and customize
+        # tcp dport 3306 ip saddr { 10.0.0.0/8, 192.168.0.0/16 } accept  # MySQL
+        # tcp dport 5432 ip saddr { 10.0.0.0/8, 192.168.0.0/16 } accept  # PostgreSQL
+        # tcp dport 6379 ip saddr { 10.0.0.0/8 } accept                   # Redis
+
+        # Monitoring ports: uncomment and customize
+        # tcp dport 9090 ip saddr { 10.0.0.0/8 } accept  # Prometheus
+        # tcp dport 9100 ip saddr { 10.0.0.0/8 } accept  # Node Exporter
+
+        # Log dropped packets (optional - can be verbose)
+        # limit rate 5/minute log prefix "nftables drop: " level info
+
+        # Everything else is dropped by default policy
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        # Allow established/related
+        ct state established,related accept
+
+        # Drop invalid
+        ct state invalid drop
+
+        # Forward rules for containers/VMs: uncomment and customize
+        # iifname "docker0" accept
+        # iifname "br-*" accept
+        # oifname "docker0" accept
+        # oifname "br-*" accept
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+
+        # Output is allowed by default
+        # Add restrictions here if needed
+
+        # Example: restrict outbound connections
+        # ct state established,related accept
+        # ct state new tcp dport { 80, 443, 53 } accept
+        # ct state new udp dport { 53, 123 } accept
+        # drop
+    }
+}
+
+# NAT table: uncomment if needed for containers or port forwarding
+# table inet nat {
+#     chain prerouting {
+#         type nat hook prerouting priority dstnat;
+#         # Port forwarding example:
+#         # tcp dport 8080 dnat to 192.168.1.100:80
+#     }
+#
+#     chain postrouting {
+#         type nat hook postrouting priority srcnat;
+#         # Masquerade for containers/internal networks:
+#         # oifname "eth0" masquerade
+#     }
+# }
