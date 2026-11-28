@@ -1,0 +1,14 @@
+# CachyOS Server Settings - I/O Schedulers
+# Tuned for multi-queue server throughput and low CPU overhead
+
+# HDD (rotational)
+ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", \
+    ATTR{queue/scheduler}="mq-deadline"
+
+# SATA/SAS SSD & eMMC
+ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", \
+    ATTR{queue/scheduler}="mq-deadline"
+
+# NVMe SSD (lowest overhead for high-IOPS server workloads)
+ACTION=="add|change", KERNEL=="nvme[0-9]*", ATTR{queue/rotational}=="0", \
+    ATTR{queue/scheduler}="none"

@@ -1,35 +1,34 @@
 # Maintainer: CachyOS Team
 
 pkgname=cachyos-server-settings
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
-pkgdesc="CachyOS Server Edition settings - sysctl tuning, SSH hardening, systemd optimization, and firewall templates"
+pkgdesc="CachyOS Server Edition settings - sysctl, I/O, THP, systemd defaults, and opt-in SSH/firewall templates"
 arch=('any')
 url="https://github.com/CachyOS/cachyos-server-settings"
 license=('GPL-3.0-or-later')
 depends=(
-    'openssh'
-    'nftables'
+    'systemd>=256'
 )
 optdepends=(
-    'fail2ban: additional brute-force protection for SSH'
-    'chrony: NTP time synchronization'
+    'openssh: SSH hardening template in /usr/share/cachyos-server-settings'
+    'nftables: base firewall template in /usr/share/cachyos-server-settings'
     'ufw: simplified firewall management'
+    'fail2ban: additional brute-force protection for SSH'
+    'chrony: alternative NTP time synchronization'
 )
-provides=('cachyos-server-settings')
 conflicts=('cachyos-settings')
 groups=('cachyos-server')
+backup=('etc/debuginfod/cachyos.urls')
 source=()
 sha256sums=()
 
 package() {
-    install -d "$pkgdir/usr"
+    install -d "$pkgdir/etc" "$pkgdir/usr"
+    cp -rf "$startdir/etc" "$pkgdir/"
     cp -rf "$startdir/usr" "$pkgdir/"
 
     # Set proper permissions
-    find "$pkgdir/usr" -type d -exec chmod 755 {} \;
-    find "$pkgdir/usr" -type f -exec chmod 644 {} \;
-
-    # Make nftables file executable for direct execution
-    chmod 755 "$pkgdir/usr/lib/nftables/cachyos-server-firewall.nft"
+    find "$pkgdir/etc" "$pkgdir/usr" -type d -exec chmod 755 {} \;
+    find "$pkgdir/etc" "$pkgdir/usr" -type f -exec chmod 644 {} \;
 }
