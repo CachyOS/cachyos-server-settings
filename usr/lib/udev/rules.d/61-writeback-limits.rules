@@ -10,9 +10,11 @@
 ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ATTR{removable}=="1", \
     ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="268435456"
 
-# HDDs
+# Physical ATA HDDs only (QEMU virtio-scsi cloud VM disks also report
+# rotational==1 on sd*, so avoid matching virtual SCSI buses).
 ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]*", \
-    ATTR{queue/rotational}=="1", ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="268435456"
+    ENV{ID_BUS}=="ata", ATTR{queue/rotational}=="1", \
+    ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="268435456"
 
 # SD cards and eMMC
 ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="mmcblk[0-9]*", \
